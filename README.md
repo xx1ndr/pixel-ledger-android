@@ -6,7 +6,11 @@ Tampilannya mengikuti gaya PixelOS Android: Material 3 gelap, kartu membulat, da
 
 ## Unduh APK
 
-Buka **Releases** di repo ini, lalu unduh `PixelLedger.apk`. Di HP, izinkan instal dari sumber tidak dikenal saat diminta, lalu buka file APK tersebut.
+Unduh langsung: https://github.com/xx1ndr/pixel-ledger-android/releases/download/v1.0/PixelLedger.apk
+
+Atau buka halaman rilis: https://github.com/xx1ndr/pixel-ledger-android/releases/latest
+
+Di HP, izinkan instal dari sumber tidak dikenal saat diminta, lalu buka file APK tersebut.
 
 APK ini ditandatangani dan siap dipasang. Minimum Android 7 (API 24).
 
