@@ -6,9 +6,11 @@ Tampilannya mengikuti gaya PixelOS Android: Material 3 gelap, kartu membulat, da
 
 ## Unduh APK
 
-Unduh langsung: https://github.com/xx1ndr/pixel-ledger-android/releases/download/v1.0/PixelLedger.apk
+Unduh langsung (v1.1): https://github.com/xx1ndr/pixel-ledger-android/releases/download/v1.1/PixelLedger.apk
 
 Atau buka halaman rilis: https://github.com/xx1ndr/pixel-ledger-android/releases/latest
+
+Perubahan v1.1: ikon vektor Material menggantikan simbol teks, dialog dan dropdown bergaya Material 3, tanggal memakai DatePicker, navbar tidak terpotong di layar kecil, serta beberapa perbaikan tata letak.
 
 Di HP, izinkan instal dari sumber tidak dikenal saat diminta, lalu buka file APK tersebut.
 

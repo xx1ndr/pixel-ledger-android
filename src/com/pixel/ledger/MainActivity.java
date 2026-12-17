@@ -1,11 +1,13 @@
 package com.pixel.ledger;
 
 import android.app.Activity;
-import android.app.AlertDialog;
+import android.app.DatePickerDialog;
+import android.app.Dialog;
 import android.content.ContentValues;
 import android.content.DialogInterface;
 import android.database.Cursor;
 import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.text.InputType;
@@ -13,12 +15,14 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.AdapterView;
+import android.view.Window;
 import android.widget.ArrayAdapter;
 import android.widget.CheckBox;
+import android.widget.DatePicker;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Spinner;
@@ -40,7 +44,6 @@ public class MainActivity extends Activity {
     private static final int SURFACE = 0xFF14181E;
     private static final int SURFACE_2 = 0xFF1B2028;
     private static final int SURFACE_3 = 0xFF262D38;
-    private static final int OUTLINE = 0xFF333C49;
     private static final int TEXT = 0xFFE7EDF5;
     private static final int MUTED = 0xFF9BA8B7;
     private static final int PRIMARY = 0xFFA8C7FF;
@@ -56,16 +59,22 @@ public class MainActivity extends Activity {
     private static final int TYPE_NOTE = 3;
 
     private static final String[] CATEGORIES = {"Makan", "Jalan", "Belanja", "Tagihan", "Hiburan", "Lain"};
-    private static final String[] CAT_ICON = {"M", "J", "B", "T", "H", "•"};
+    private static final int[] CATEGORY_ICONS = {
+            R.drawable.ic_food, R.drawable.ic_transport, R.drawable.ic_bag,
+            R.drawable.ic_receipt, R.drawable.ic_fun, R.drawable.ic_other
+    };
+
+    interface Action {
+        void run();
+    }
 
     private Db db;
     private LinearLayout content;
+    private ImageView[] navIcons = new ImageView[4];
     private TextView[] navLabels = new TextView[4];
-    private TextView[] navIcons = new TextView[4];
     private TextView[] navPills = new TextView[4];
     private int tab = 0;
     private String filter = "Semua";
-    private final Locale id = new Locale("id", "ID");
     private final SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
     private final SimpleDateFormat noteTime = new SimpleDateFormat("dd MMM · HH:mm", new Locale("id"));
     private final NumberFormat nf = NumberFormat.getNumberInstance(new Locale("id", "ID"));
@@ -103,6 +112,15 @@ public class MainActivity extends Activity {
         return tv;
     }
 
+    private ImageView iconView(int res, int color, int sizeDp) {
+        ImageView iv = new ImageView(this);
+        iv.setImageResource(res);
+        iv.setColorFilter(color);
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        iv.setLayoutParams(new LinearLayout.LayoutParams(px(sizeDp), px(sizeDp)));
+        return iv;
+    }
+
     private LinearLayout box(int color, int radius, int padding) {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -126,7 +144,7 @@ public class MainActivity extends Activity {
         scroll.setFillViewport(true);
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(px(18), px(8), px(18), px(28));
+        content.setPadding(px(18), px(8), px(18), px(24));
         scroll.addView(content, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         column.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
@@ -140,10 +158,11 @@ public class MainActivity extends Activity {
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setPadding(px(20), px(20), px(20), px(14));
 
-        GradientGradientHelper logoBg = new GradientGradientHelper();
+        GradientDrawable logoBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{PRIMARY, 0xFFC6A6F5});
+        logoBg.setCornerRadius(dp(13));
         TextView logo = text("PL", 13, ON_PRIMARY, android.graphics.Typeface.BOLD);
         logo.setGravity(Gravity.CENTER);
-        logo.setBackground(logoBg.make());
+        logo.setBackground(logoBg);
         header.addView(logo, new LinearLayout.LayoutParams(px(40), px(40)));
 
         LinearLayout titles = new LinearLayout(this);
@@ -173,31 +192,27 @@ public class MainActivity extends Activity {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setBackground(shape(0xF21B2028, 999));
         bar.setElevation(dp(14));
-        bar.setPadding(px(8), 0, px(8), 0);
-        FrameLayout.LayoutParams barLp = new FrameLayout.LayoutParams(px(432), px(68));
+        bar.setPadding(px(4), 0, px(4), 0);
+        FrameLayout.LayoutParams barLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(68));
         barLp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-        barLp.bottomMargin = px(16);
+        barLp.setMargins(px(12), 0, px(12), px(16));
         wrap.addView(bar, barLp);
 
         String[] labels = {"Beranda", "Keluar", "Tabung", "Catatan"};
-        final String[] glyphs = {"⌂", "↗", "◎", "≡"};
+        final int[] icons = {R.drawable.ic_home, R.drawable.ic_wallet, R.drawable.ic_saving, R.drawable.ic_note};
         for (int i = 0; i < 4; i++) {
             final int index = i;
             LinearLayout item = new LinearLayout(this);
             item.setOrientation(LinearLayout.VERTICAL);
             item.setGravity(Gravity.CENTER);
-            item.setPadding(0, px(4), 0, px(4));
+            item.setPadding(0, px(2), 0, px(2));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
-            if (i == 0) lp.leftMargin = px(6);
-            if (i == 3) lp.rightMargin = px(6);
 
             navPills[i] = new TextView(this);
             navPills[i].setGravity(Gravity.CENTER);
-            navPills[i].setTextSize(TypedValue.COMPLEX_UNIT_DIP, 30);
-            item.addView(navPills[i], new LinearLayout.LayoutParams(px(58), px(30)));
+            item.addView(navPills[i], new LinearLayout.LayoutParams(px(58), px(28)));
 
-            navIcons[i] = text(glyphs[i], 20, MUTED, android.graphics.Typeface.NORMAL);
-            navIcons[i].setGravity(Gravity.CENTER);
+            navIcons[i] = iconView(icons[i], MUTED, 21);
             item.addView(navIcons[i]);
 
             navLabels[i] = text(labels[i], 10, MUTED, android.graphics.Typeface.NORMAL);
@@ -212,14 +227,14 @@ public class MainActivity extends Activity {
             bar.addView(item, lp);
             if (i == 1) {
                 View spacer = new View(this);
-                bar.addView(spacer, new LinearLayout.LayoutParams(px(54), 1));
+                bar.addView(spacer, new LinearLayout.LayoutParams(px(50), 1));
             }
         }
 
-        TextView fab = text("+", 30, ON_PRIMARY, android.graphics.Typeface.BOLD);
-        fab.setGravity(Gravity.CENTER);
+        ImageView fab = iconView(R.drawable.ic_plus, ON_PRIMARY, 26);
         fab.setBackground(shape(PRIMARY, 999));
         fab.setElevation(dp(10));
+        fab.setPadding(px(14), px(14), px(14), px(14));
         fab.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -237,7 +252,7 @@ public class MainActivity extends Activity {
         tab = index;
         for (int i = 0; i < 4; i++) {
             boolean on = i == index;
-            navIcons[i].setTextColor(on ? PRIMARY : MUTED);
+            navIcons[i].setColorFilter(on ? PRIMARY : MUTED);
             navLabels[i].setTextColor(on ? PRIMARY : MUTED);
             navPills[i].setBackground(on ? shape(PRIMARY_CONTAINER, 999) : null);
         }
@@ -261,8 +276,7 @@ public class MainActivity extends Activity {
     }
 
     private String monthName() {
-        SimpleDateFormat f = new SimpleDateFormat("MMMM yyyy", new Locale("id"));
-        return f.format(new Date()).toUpperCase();
+        return new SimpleDateFormat("MMMM yyyy", new Locale("id")).format(new Date()).toUpperCase();
     }
 
     private long scalar(String sql, String[] args) {
@@ -288,8 +302,7 @@ public class MainActivity extends Activity {
         line.setOrientation(LinearLayout.HORIZONTAL);
         line.setGravity(Gravity.CENTER_VERTICAL);
         line.setPadding(0, px(24), 0, px(12));
-        TextView label = text(title, 11, MUTED, android.graphics.Typeface.BOLD);
-        line.addView(label);
+        line.addView(text(title, 11, MUTED, android.graphics.Typeface.BOLD));
         TextView pill = text(String.valueOf(count), 10, PRIMARY, android.graphics.Typeface.BOLD);
         pill.setBackground(shape(PRIMARY_CONTAINER, 999));
         pill.setPadding(px(8), px(3), px(8), px(3));
@@ -314,11 +327,9 @@ public class MainActivity extends Activity {
     }
 
     private void renderHome() {
-        Calendar cal = Calendar.getInstance();
-        int hour = cal.get(Calendar.HOUR_OF_DAY);
+        int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
         String greeting = hour < 11 ? "Selamat pagi" : hour < 15 ? "Selamat siang" : hour < 19 ? "Selamat sore" : "Selamat malam";
         long noteCount = scalar("SELECT COUNT(*) FROM notes", null);
-
         addPageHead(monthName(), greeting, noteCount + " catatan tersimpan di perangkat ini.");
 
         long totalSaving = scalar("SELECT IFNULL(SUM(amount),0) FROM savings", null);
@@ -346,16 +357,16 @@ public class MainActivity extends Activity {
         barLp.topMargin = px(20);
         hero.addView(bar, barLp);
         hero.addView(text("Hijau = tabungan  ·  Merah = pengeluaran", 12, MUTED, android.graphics.Typeface.NORMAL));
-        content.addView(hero, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        content.addView(hero);
 
         LinearLayout stats = new LinearLayout(this);
         stats.setOrientation(LinearLayout.HORIZONTAL);
         long depositCount = scalar("SELECT COUNT(*) FROM savings", null);
         stats.addView(statCard("TABUNG BULAN INI", rupiah(monthSaving), SAVING));
         stats.addView(statCard("TOTAL SETORAN", depositCount + " kali", GOLD));
-        content.addView(stats, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        content.addView(stats);
 
-        List<Object[]> recent = new ArrayList<Object[]>();
+        final List<Object[]> recent = new ArrayList<Object[]>();
         Cursor ce = db.getReadableDatabase().rawQuery("SELECT _id,title,amount,category,date FROM expenses", null);
         while (ce.moveToNext()) recent.add(new Object[]{"expense", ce.getString(1), ce.getString(3), ce.getLong(2), ce.getString(4), ce.getLong(0)});
         ce.close();
@@ -381,7 +392,7 @@ public class MainActivity extends Activity {
                         String.valueOf(r[1]),
                         shortDate(String.valueOf(r[4])) + " · " + r[2],
                         (saving ? "+" : "-") + rupiah((Long) r[3]),
-                        saving ? "↑" : iconFor(String.valueOf(r[2])),
+                        saving ? R.drawable.ic_saving : iconFor(String.valueOf(r[2])),
                         saving ? SAVING : EXPENSE,
                         saving ? TYPE_SAVING : TYPE_EXPENSE,
                         (Long) r[5]
@@ -402,11 +413,11 @@ public class MainActivity extends Activity {
         return card;
     }
 
-    private String iconFor(String category) {
+    private int iconFor(String category) {
         for (int i = 0; i < CATEGORIES.length; i++) {
-            if (CATEGORIES[i].equalsIgnoreCase(category)) return CAT_ICON[i];
+            if (CATEGORIES[i].equalsIgnoreCase(category)) return CATEGORY_ICONS[i];
         }
-        return "•";
+        return R.drawable.ic_other;
     }
 
     private String shortDate(String date) {
@@ -422,8 +433,7 @@ public class MainActivity extends Activity {
 
     private View emptyView(String title, String sub) {
         LinearLayout empty = box(SURFACE, 28, 28);
-        empty.setBackground(shape(SURFACE, 28));
-        empty.addView(text("○", 34, OUTLINE, android.graphics.Typeface.NORMAL));
+        empty.addView(iconView(R.drawable.ic_note, MUTED, 44));
         TextView t = text(title, 15, TEXT, android.graphics.Typeface.BOLD);
         t.setPadding(0, px(10), 0, 0);
         empty.addView(t);
@@ -443,8 +453,9 @@ public class MainActivity extends Activity {
         all[0] = "Semua";
         System.arraycopy(CATEGORIES, 0, all, 1, CATEGORIES.length);
         for (final String name : all) {
-            TextView chip = text(name, 12, filter.equals(name) ? ON_PRIMARY : MUTED, android.graphics.Typeface.BOLD);
-            chip.setBackground(shape(filter.equals(name) ? PRIMARY : SURFACE_2, 999));
+            boolean on = filter.equals(name);
+            TextView chip = text(name, 12, on ? ON_PRIMARY : MUTED, android.graphics.Typeface.BOLD);
+            chip.setBackground(shape(on ? PRIMARY : SURFACE_2, 999));
             chip.setPadding(px(14), px(8), px(14), px(8));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             lp.setMargins(0, 0, px(8), 0);
@@ -537,7 +548,7 @@ public class MainActivity extends Activity {
                 foot.addView(add);
                 foot.addView(moreButton(TYPE_GOAL, goalId));
                 card.addView(foot);
-                content.addView(card, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                content.addView(card);
             }
         }
 
@@ -557,7 +568,7 @@ public class MainActivity extends Activity {
                 g.close();
                 String meta = shortDate((String) s[3]) + (goalName.length() > 0 ? " · " + goalName : "");
                 if (s[4] != null && String.valueOf(s[4]).length() > 0) meta += " · " + s[4];
-                content.addView(makeRow(String.valueOf(s[1]), meta, "+" + rupiah((Long) s[2]), "↑", SAVING, TYPE_SAVING, (Long) s[0]));
+                content.addView(makeRow(String.valueOf(s[1]), meta, "+" + rupiah((Long) s[2]), R.drawable.ic_saving, SAVING, TYPE_SAVING, (Long) s[0]));
             }
         }
     }
@@ -577,9 +588,7 @@ public class MainActivity extends Activity {
             final long id = (Long) n[0];
             boolean pinned = ((Integer) n[3]) == 1;
             LinearLayout card = box(SURFACE, 24, 18);
-            if (pinned) card.setBackground(shape(SURFACE, 24));
-            TextView title = text(String.valueOf(n[1]), 16, TEXT, android.graphics.Typeface.BOLD);
-            card.addView(title);
+            card.addView(text(String.valueOf(n[1]), 16, TEXT, android.graphics.Typeface.BOLD));
             TextView body = text(String.valueOf(n[2]), 14, 0xFFBDC8D6, android.graphics.Typeface.NORMAL);
             body.setPadding(0, px(8), 0, px(14));
             body.setLineSpacing(dp(2), 1);
@@ -590,8 +599,8 @@ public class MainActivity extends Activity {
             foot.setGravity(Gravity.CENTER_VERTICAL);
             foot.addView(text((pinned ? "★ " : "") + noteTime.format(new Date((Long) n[4])), 12, MUTED, android.graphics.Typeface.NORMAL), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-            final TextView pin = text("★", 16, pinned ? GOLD : MUTED, android.graphics.Typeface.NORMAL);
-            pin.setPadding(px(8), px(4), px(8), px(4));
+            final ImageView pin = iconView(R.drawable.ic_pin, pinned ? GOLD : MUTED, 18);
+            pin.setPadding(px(6), px(4), px(6), px(4));
             pin.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -605,45 +614,34 @@ public class MainActivity extends Activity {
             foot.addView(pin);
             foot.addView(moreButton(TYPE_NOTE, id));
             card.addView(foot);
-            content.addView(card, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            content.addView(card);
         }
     }
 
-    private TextView moreButton(final int type, final long id) {
-        TextView more = text("⋮", 18, MUTED, android.graphics.Typeface.BOLD);
-        more.setGravity(Gravity.CENTER);
+    private ImageView moreButton(final int type, final long id) {
+        ImageView more = iconView(R.drawable.ic_more, MUTED, 18);
         more.setBackground(shape(SURFACE_3, 999));
-        more.setLayoutParams(new LinearLayout.LayoutParams(px(32), px(32)));
+        more.setPadding(px(6), px(6), px(6), px(6));
         more.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                AlertDialog.Builder b = new AlertDialog.Builder(MainActivity.this);
-                b.setTitle("Item");
-                b.setItems(new CharSequence[]{"Ubah", "Hapus"}, new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        if (which == 0) openComposer(type, id, 0);
-                        else confirmDelete(type, id);
-                    }
-                });
-                b.show();
+                showItemMenu(type, id);
             }
         });
         return more;
     }
 
-    private View makeRow(String title, String meta, String amount, String glyph, int amountColor, final int type, final long id) {
+    private View makeRow(String title, String meta, String amount, int iconRes, int amountColor, final int type, final long id) {
         LinearLayout row = box(SURFACE_2, 18, 12);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
 
-        TextView icon = text(glyph, 16, amountColor, android.graphics.Typeface.BOLD);
-        int c = amountColor;
+        ImageView icon = iconView(iconRes, amountColor, 21);
         GradientDrawable g = new GradientDrawable();
-        g.setColor(Color.argb(28, Color.red(c), Color.green(c), Color.blue(c)));
+        g.setColor(Color.argb(28, Color.red(amountColor), Color.green(amountColor), Color.blue(amountColor)));
         g.setCornerRadius(dp(999));
         icon.setBackground(g);
-        icon.setGravity(Gravity.CENTER);
+        icon.setPadding(px(9), px(9), px(9), px(9));
         row.addView(icon, new LinearLayout.LayoutParams(px(40), px(40)));
 
         LinearLayout body = new LinearLayout(this);
@@ -657,10 +655,8 @@ public class MainActivity extends Activity {
         body.addView(m);
         row.addView(body, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView a = text(amount, 13, amountColor, android.graphics.Typeface.BOLD);
-        row.addView(a);
+        row.addView(text(amount, 13, amountColor, android.graphics.Typeface.BOLD));
         row.addView(moreButton(type, id));
-
         row.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -670,16 +666,109 @@ public class MainActivity extends Activity {
         return row;
     }
 
-    private void showAddChooser() {
-        AlertDialog.Builder b = new AlertDialog.Builder(this);
-        b.setTitle("Tambah data");
-        b.setItems(new CharSequence[]{"Pengeluaran", "Tabungan", "Target tabungan", "Catatan"}, new DialogInterface.OnClickListener() {
+    private TextView panelButton(String label, int bg, int fg, final Action action, final Dialog dialog) {
+        TextView b = text(label, 13, fg, android.graphics.Typeface.BOLD);
+        b.setGravity(Gravity.CENTER);
+        b.setBackground(shape(bg, 999));
+        b.setPadding(px(12), px(12), px(12), px(12));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        b.setLayoutParams(lp);
+        b.setOnClickListener(new View.OnClickListener() {
             @Override
-            public void onClick(DialogInterface dialog, int which) {
-                openComposer(which, 0, 0);
+            public void onClick(View v) {
+                dialog.dismiss();
+                if (action != null) action.run();
             }
         });
-        b.show();
+        return b;
+    }
+
+    private Dialog showPanel(String title, View body, String okText, final Action ok, String deleteText, final Action del) {
+        final Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setCancelable(true);
+
+        LinearLayout root = box(SURFACE, 28, 20);
+        root.addView(text(title, 20, TEXT, android.graphics.Typeface.BOLD));
+        View spacer = new View(this);
+        spacer.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(18)));
+        root.addView(spacer);
+        root.addView(body);
+
+        LinearLayout buttons = new LinearLayout(this);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        buttons.setPadding(0, px(18), 0, 0);
+        buttons.addView(panelButton("Batal", SURFACE_3, TEXT, null, dialog));
+        if (deleteText != null) {
+            LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(px(8), 1);
+            buttons.addView(new View(this), gap);
+            buttons.addView(panelButton(deleteText, 0xFF5A2C2B, EXPENSE, del, dialog));
+        }
+        if (okText != null) {
+            LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(px(8), 1);
+            buttons.addView(new View(this), gap);
+            buttons.addView(panelButton(okText, PRIMARY, ON_PRIMARY, ok, dialog));
+        }
+        root.addView(buttons);
+        dialog.setContentView(root);
+
+        Window w = dialog.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.setGravity(Gravity.BOTTOM);
+        }
+        dialog.show();
+        return dialog;
+    }
+
+    private void showAddChooser() {
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        final String[] labels = {"Pengeluaran", "Tabungan", "Target tabungan", "Catatan"};
+        final Dialog[] holder = new Dialog[1];
+        for (int i = 0; i < labels.length; i++) {
+            final int index = i;
+            TextView option = text(labels[i], 15, TEXT, android.graphics.Typeface.NORMAL);
+            option.setBackground(shape(SURFACE_2, 14));
+            option.setPadding(px(14), px(14), px(14), px(14));
+            option.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    holder[0].dismiss();
+                    openComposer(index, 0, 0);
+                }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(0, 0, px(8), 0);
+            body.addView(option, lp);
+        }
+        holder[0] = showPanel("Tambah data", body, null, null, null, null);
+    }
+
+    private void showItemMenu(final int type, final long id) {
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        final Dialog[] holder = new Dialog[1];
+        String[] labels = {"Ubah", "Hapus"};
+        for (int i = 0; i < labels.length; i++) {
+            final int index = i;
+            TextView option = text(labels[i], 15, i == 0 ? TEXT : EXPENSE, android.graphics.Typeface.NORMAL);
+            option.setBackground(shape(SURFACE_2, 14));
+            option.setPadding(px(14), px(14), px(14), px(14));
+            option.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    holder[0].dismiss();
+                    if (index == 0) openComposer(type, id, 0);
+                    else confirmDelete(type, id);
+                }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(0, 0, px(8), 0);
+            body.addView(option, lp);
+        }
+        holder[0] = showPanel("Pilih aksi", body, null, null, null, null);
     }
 
     private EditText field(String label, String value, boolean number, String hint) {
@@ -694,15 +783,62 @@ public class MainActivity extends Activity {
         e.setBackground(shape(SURFACE_2, 14));
         e.setPadding(px(14), px(13), px(14), px(13));
         e.setInputType(number ? InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL : InputType.TYPE_CLASS_TEXT);
-        e.setTag("field");
-        wrap.addView(e, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = px(8);
+        wrap.addView(e, lp);
+        return e;
+    }
+
+    private View labeled(String label, EditText e) {
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        wrap.addView(text(label, 12, MUTED, android.graphics.Typeface.BOLD));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = px(8);
+        wrap.addView(e, lp);
+        return wrap;
+    }
+
+    private EditText dateField(String value) {
+        final EditText e = new EditText(this);
+        e.setText(value);
+        e.setFocusable(false);
+        e.setClickable(true);
+        e.setTextColor(TEXT);
+        e.setBackground(shape(SURFACE_2, 14));
+        e.setPadding(px(14), px(13), px(14), px(13));
+        e.setTag("date");
+        e.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                int year = Calendar.getInstance().get(Calendar.YEAR);
+                int month = Calendar.getInstance().get(Calendar.MONTH);
+                int day = Calendar.getInstance().get(Calendar.DAY_OF_MONTH);
+                try {
+                    String[] parts = e.getText().toString().split("-");
+                    if (parts.length == 3) {
+                        year = Integer.parseInt(parts[0]);
+                        month = Integer.parseInt(parts[1]) - 1;
+                        day = Integer.parseInt(parts[2]);
+                    }
+                } catch (Exception ignored) {
+                }
+                final int y = year, m = month, d = day;
+                DatePickerDialog picker = new DatePickerDialog(MainActivity.this, new DatePickerDialog.OnDateSetListener() {
+                    @Override
+                    public void onDateSet(DatePicker view, int pickedYear, int pickedMonth, int pickedDay) {
+                        e.setText(String.format(Locale.getDefault(), "%04d-%02d-%02d", pickedYear, pickedMonth + 1, pickedDay));
+                    }
+                }, y, m, d);
+                picker.show();
+            }
+        });
         return e;
     }
 
     private View composerView(int type, long id, long goalId) {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(px(4), px(8), px(4), px(4));
 
         String title = "", note = "", date = today(), category = CATEGORIES[0];
         long amount = 0, target = 0;
@@ -716,13 +852,19 @@ public class MainActivity extends Activity {
             if (c.moveToFirst()) {
                 title = c.getString(0);
                 if (type == TYPE_EXPENSE) {
-                    amount = c.getLong(1); category = c.getString(2); note = c.getString(3); date = c.getString(4);
+                    amount = c.getLong(1);
+                    category = c.getString(2);
+                    note = c.getString(3);
+                    date = c.getString(4);
                 } else if (type == TYPE_SAVING) {
-                    amount = c.getLong(1); note = c.getString(2); date = c.getString(3);
+                    amount = c.getLong(1);
+                    note = c.getString(2);
+                    date = c.getString(3);
                 } else if (type == TYPE_GOAL) {
                     target = c.getLong(1);
                 } else {
-                    note = c.getString(1); pinned = c.getInt(2) == 1;
+                    note = c.getString(1);
+                    pinned = c.getInt(2) == 1;
                 }
             }
             c.close();
@@ -735,12 +877,13 @@ public class MainActivity extends Activity {
             EditText titleE = field("Keterangan", title, false, "Beli kopi susu");
             titleE.setTag("title");
             root.addView(titleE);
-            EditText dateE = field("Tanggal (yyyy-mm-dd)", date, false, today());
-            dateE.setTag("date");
-            root.addView(dateE);
+
+            LinearLayout dateWrap = (LinearLayout) labeled("Tanggal", dateField(date));
+            root.addView(dateWrap);
 
             if (type == TYPE_EXPENSE) {
-                root.addView(text("Kategori", 12, MUTED, android.graphics.Typeface.BOLD));
+                TextView label = text("Kategori", 12, MUTED, android.graphics.Typeface.BOLD);
+                root.addView(label);
                 Spinner sp = spinner(CATEGORIES, 0);
                 for (int i = 0; i < CATEGORIES.length; i++) if (CATEGORIES[i].equals(category)) sp.setSelection(i);
                 sp.setTag("category");
@@ -793,34 +936,31 @@ public class MainActivity extends Activity {
 
     private Spinner spinner(String[] items, int selected) {
         Spinner sp = new Spinner(this);
-        ArrayAdapter<String> adapter = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, items);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        ArrayAdapter<String> adapter = new ArrayAdapter<String>(this, R.layout.spinner_item, items);
+        adapter.setDropDownViewResource(R.layout.spinner_dropdown);
         sp.setAdapter(adapter);
         sp.setSelection(selected);
         return sp;
     }
 
     private void openComposer(final int type, final long id, final long goalId) {
-        View v = composerView(type, id, goalId);
-        AlertDialog.Builder b = new AlertDialog.Builder(this);
-        b.setTitle(id > 0 ? "Ubah data" : "Tambah data");
-        b.setView(v);
+        final View body = composerView(type, id, goalId);
+        Action save = new Action() {
+            @Override
+            public void run() {
+                saveComposer(body, type, id);
+            }
+        };
+        Action del = null;
         if (id > 0) {
-            b.setNeutralButton("Hapus", new DialogInterface.OnClickListener() {
+            del = new Action() {
                 @Override
-                public void onClick(DialogInterface dialog, int which) {
+                public void run() {
                     confirmDelete(type, id);
                 }
-            });
+            };
         }
-        b.setNegativeButton("Batal", null);
-        b.setPositiveButton("Simpan", new DialogInterface.OnClickListener() {
-            @Override
-            public void onClick(DialogInterface dialog, int which) {
-                saveComposer(v, type, id);
-            }
-        });
-        b.show();
+        showPanel(id > 0 ? "Ubah data" : "Tambah data", body, "Simpan", save, id > 0 ? "Hapus" : null, del);
     }
 
     @SuppressWarnings("unchecked")
@@ -899,31 +1039,21 @@ public class MainActivity extends Activity {
     }
 
     private void confirmDelete(final int type, final long id) {
-        AlertDialog.Builder b = new AlertDialog.Builder(this);
-        b.setTitle("Hapus item ini?");
-        b.setMessage("Data akan dihapus dari perangkat ini.");
-        b.setNegativeButton("Batal", null);
-        b.setPositiveButton("Hapus", new DialogInterface.OnClickListener() {
+        LinearLayout body = new LinearLayout(this);
+        body.addView(text("Data akan dihapus dari perangkat ini.", 14, MUTED, android.graphics.Typeface.NORMAL));
+        Action del = new Action() {
             @Override
-            public void onClick(DialogInterface dialog, int which) {
+            public void run() {
                 String table = type == TYPE_EXPENSE ? "expenses" : type == TYPE_SAVING ? "savings" : type == TYPE_GOAL ? "goals" : "notes";
                 db.getWritableDatabase().delete(table, "_id=?", new String[]{String.valueOf(id)});
                 toast("Data dihapus");
                 selectTab(tab);
             }
-        });
-        b.show();
+        };
+        showPanel("Hapus item ini?", body, null, null, "Hapus", del);
     }
 
     private void toast(String message) {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
-    }
-
-    static final class GradientGradientHelper {
-        GradientDrawable make() {
-            GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{PRIMARY, 0xFFC6A6F5});
-            d.setCornerRadius(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 13, android.content.res.Resources.getSystem().getDisplayMetrics()));
-            return d;
-        }
     }
 }
