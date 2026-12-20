@@ -2,15 +2,15 @@
 
 Aplikasi Android untuk mencatat pengeluaran dan tabungan, dengan catatan. Semua data disimpan di SQLite perangkat. Tidak ada izin internet, tidak ada akun, tidak ada sinkronisasi.
 
-Tampilannya mengikuti gaya PixelOS Android: Material 3 gelap, kartu membulat, dan navbar mengambang dengan tombol `+` di tengah.
+Tampilannya bergaya GoPay: header hijau, kartu putih membulat, pintasan aksi di beranda, dan navbar mengambang dengan tombol `+` di tengah.
 
 ## Unduh APK
 
-Unduh langsung (v1.1): https://github.com/xx1ndr/pixel-ledger-android/releases/download/v1.1/PixelLedger.apk
+Unduh langsung (v1.2): https://github.com/xx1ndr/pixel-ledger-android/releases/download/v1.2/PixelLedger.apk
 
 Atau buka halaman rilis: https://github.com/xx1ndr/pixel-ledger-android/releases/latest
 
-Perubahan v1.1: ikon vektor Material menggantikan simbol teks, dialog dan dropdown bergaya Material 3, tanggal memakai DatePicker, navbar tidak terpotong di layar kecil, serta beberapa perbaikan tata letak.
+Perubahan v1.2: tampilan hijau-putih ala GoPay, dialog tidak langsung tertutup saat validasi gagal, keyboard tidak menutup tombol, target tabungan tidak hilang saat menyunting setoran, ikon tidak terpotong, dan nominal hanya menerima angka.
 
 Di HP, izinkan instal dari sumber tidak dikenal saat diminta, lalu buka file APK tersebut.
 

@@ -3,5 +3,5 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:padding="13dp"
-    android:textColor="#FFE7EDF5"
+    android:textColor="#FF152026"
     android:textSize="15sp" />

@@ -45,7 +45,7 @@ Write-Host '[1/7] Kompilasi resource'
 if ($LASTEXITCODE -ne 0) { throw 'aapt2 compile gagal' }
 
 Write-Host '[2/7] Link manifest + resource'
-& (Join-Path $Tools 'aapt2.exe') link -o (Join-Path $Build 'unsigned.apk') -I $AndroidJar --manifest (Join-Path $Project 'AndroidManifest.xml') -R (Join-Path $Build 'compiled.flata') --java (Join-Path $Build 'gen') --auto-add-overlay --min-sdk-version 24 --target-sdk-version 35 --version-code 2 --version-name 1.1
+& (Join-Path $Tools 'aapt2.exe') link -o (Join-Path $Build 'unsigned.apk') -I $AndroidJar --manifest (Join-Path $Project 'AndroidManifest.xml') -R (Join-Path $Build 'compiled.flata') --java (Join-Path $Build 'gen') --auto-add-overlay --min-sdk-version 24 --target-sdk-version 35 --version-code 3 --version-name 1.2
 if ($LASTEXITCODE -ne 0) { throw 'aapt2 link gagal' }
 
 Write-Host '[3/7] Kompilasi Java'
